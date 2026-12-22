@@ -132,9 +132,9 @@ class Document:
         if n<=0: raise ValueError("每份页数必须大于零")
         for start in range(0,len(self.doc),n):
             self.extract(list(range(start,min(start+n,len(self.doc)))),Path(directory)/f"part-{start//n+1:03}.pdf")
-    def export_images(self, directory, dpi=144):
+    def export_images(self, directory, dpi=144, extension="png"):
         for i,p in enumerate(self.doc):
-            p.get_pixmap(dpi=dpi,alpha=False).save(str(Path(directory)/f"page-{i+1:04}.png"))
+            p.get_pixmap(dpi=dpi,alpha=False).save(str(Path(directory)/f"page-{i+1:04}.{extension}"))
     def export_text(self):
         return "\n\n".join(p.get_text() for p in self.doc)
     def annotations(self):
@@ -300,11 +300,11 @@ class Document:
                 for x in [a.xref for a in p.annots() or [] if a.info.get("subject")==WATERMARK or a.type[1]=="Watermark"]:
                     p.delete_annot(p.load_annot(x))
         self.modify("移除水印",op)
-    def header_footer(self,header,footer,page_numbers,indices=None):
+    def header_footer(self,header,footer,page_numbers,indices=None,size=10):
         def op(d):
             for n in (range(len(d)) if indices is None else indices):
                 p=d[n]; r=page_bounds(p)
-                if header:p.insert_textbox(pdf.Rect(24,10,r.width-24,36),header,fontsize=10,fontname="china-s",align=1)
-                f=footer+("   "+str(n+1) if page_numbers else "")
-                if f.strip():p.insert_textbox(pdf.Rect(24,r.height-30,r.width-24,r.height-8),f,fontsize=10,fontname="china-s",align=1)
+                if header:p.insert_textbox(pdf.Rect(24,10,r.width-24,36),header,fontsize=size,fontname="china-s",align=1)
+                f=footer+(f"   第 {n+1} / {len(d)} 页" if page_numbers else "")
+                if f.strip():p.insert_textbox(pdf.Rect(24,r.height-30,r.width-24,r.height-8),f,fontsize=size,fontname="china-s",align=1)
         self.modify("页眉页脚",op)

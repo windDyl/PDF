@@ -71,6 +71,28 @@ class DocumentTests(unittest.TestCase):
         self.m.move_annotation(old[0],old[1],20,10)
         new=list(self.m.annotations())[0]
         self.assertAlmostEqual(new[4].x0-old[4].x0,20,delta=1)
+    def test_image_stamp_and_edit(self):
+        self.m.annotate(0,"note",pdf.Rect(90,120,110,140),text="old")
+        note=list(self.m.annotations())[0]
+        self.m.edit_annotation(note[0],note[1],"new")
+        self.assertEqual(list(self.m.annotations())[0][3]["content"],"new")
+        pix=self.m.doc[0].get_pixmap(clip=pdf.Rect(0,0,40,40),alpha=True)
+        self.m.image_annotation(0,pdf.Rect(120,300,220,400),pix.tobytes("png"),"签名")
+        annot=[a for a in self.m.annotations() if a[3].get("subject")=="PDF Studio 签名"][0]
+        self.m.move_annotation(annot[0],annot[1],10,12)
+        moved=[a for a in self.m.annotations() if a[3].get("subject")=="PDF Studio 签名"][0]
+        self.assertAlmostEqual(moved[4].x0-annot[4].x0,10,delta=1)
+        self.m.delete_annotation(moved[0],moved[1])
+        self.assertFalse(any(a[3].get("subject")=="PDF Studio 签名" for a in self.m.annotations()))
+    @unittest.skipUnless((Path(__file__).parent/"tessdata"/"eng.traineddata").exists(),"OCR language files not installed")
+    def test_ocr(self):
+        with pdf.open() as d:
+            page=d.new_page(width=400,height=180);page.insert_text((30,90),"WINDOWS TEST",fontsize=28)
+            png=page.get_pixmap(dpi=180).tobytes("png")
+        with pdf.open() as d:
+            page=d.new_page(width=400,height=180);page.insert_image(page.rect,stream=png)
+            tp=page.get_textpage_ocr(language="eng",dpi=200,full=True,tessdata=str(Path(__file__).parent/"tessdata"))
+            self.assertIn("WINDOWS",page.get_text(textpage=tp).upper())
     def test_failed_edit_rolls_back(self):
         before=self.m.snapshot()
         with self.assertRaises(RuntimeError):

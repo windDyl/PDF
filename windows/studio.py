@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBo
     QPushButton,QToolButton,QLineEdit,QLabel,QComboBox,QScrollArea,QSplitter,QTabWidget,QTabBar,
     QListWidget,QListWidgetItem,QTreeWidget,QTreeWidgetItem,QFileDialog,QMessageBox,QInputDialog,
     QColorDialog,QDialog,QDialogButtonBox,QFormLayout,QSpinBox,QCheckBox,QTextEdit,QMenu,
-    QSystemTrayIcon,QStyle,QSizePolicy)
+    QSystemTrayIcon,QStyle,QSizePolicy,QListView)
 from PySide6.QtPrintSupport import QPrinter,QPrintDialog
 from document import Document,page_range,page_bounds
 
@@ -26,6 +26,67 @@ RIBBONS=[
 ]
 def resource(name):
     return Path(getattr(sys,"_MEIPASS",Path(__file__).parent))/name
+def toolbar_icon(key):
+    pm=QPixmap(24,24);pm.fill(Qt.transparent);p=QPainter(pm);p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(QPen(QColor("#343a44"),1.6,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin))
+    def line(a,b,c,d):p.drawLine(a,b,c,d)
+    def rect(x,y,w,h):p.drawRect(x,y,w,h)
+    def circle(x,y,w,h):p.drawEllipse(x,y,w,h)
+    if key=="select":
+        line(5,3,5,20);line(5,3,17,14);line(17,14,11,14);line(11,14,14,20);line(14,20,11,21);line(11,21,8,15);line(8,15,5,20)
+    elif key in ("highlight","ink","textEdit"):
+        line(5,19,8,12);line(8,12,17,3);line(17,3,21,7);line(21,7,12,16);line(12,16,5,19);line(8,12,12,16)
+        if key=="highlight":p.fillRect(3,20,18,2,QColor("#e6b626"))
+        if key=="textEdit":rect(2,5,13,16)
+    elif key in ("underline","strikeOut","freeText"):
+        p.drawText(QRectF(2,2,20,18),Qt.AlignCenter,"T")
+        if key=="underline":line(4,20,20,20)
+        elif key=="strikeOut":line(3,11,21,11)
+        else:rect(2,2,20,20)
+    elif key in ("line","arrow"):
+        line(4,20,20,4)
+        if key=="arrow":line(12,4,20,4);line(20,4,20,12)
+    elif key=="square":rect(4,4,16,16)
+    elif key=="circle":circle(4,4,16,16)
+    elif key in ("note","stamp"):
+        rect(4,4,16,16)
+        if key=="note":line(7,8,17,8);line(7,12,17,12);line(7,16,13,16)
+        else:line(7,12,11,16);line(11,16,17,8)
+    elif key=="signature":
+        for a,b in [((3,17),(8,6)),((8,6),(9,16)),((9,16),(14,9)),((14,9),(15,17)),((15,17),(21,11))]:line(*a,*b)
+        line(3,20,21,20)
+    elif key=="redact":p.fillRect(4,6,16,12,QColor("#343a44"))
+    elif key=="eraser":line(5,16,13,5);line(13,5,20,11);line(20,11,12,21);line(12,21,5,16);line(8,13,15,19)
+    elif key in ("zoomIn","zoomOut","actual","ocrPage","find"):
+        circle(3,3,13,13);line(15,15,21,21);line(6,9,13,9)
+        if key=="zoomIn":line(9,6,9,13)
+    elif key in ("single","continuous","twoUp","twoContinuous","sidebar","fitPage","fitWidth"):
+        rect(4,3,16,18)
+        if key in ("twoUp","twoContinuous","sidebar"):line(11,3,11,21)
+        if key in ("continuous","twoContinuous"):line(4,12,20,12)
+        if key=="fitWidth":line(5,12,19,12)
+    elif key in ("open","save","saveAs"):
+        if key=="open":line(3,7,10,7);line(10,7,12,10);line(12,10,21,10);line(21,10,18,20);line(18,20,3,20);line(3,20,3,7)
+        else:rect(4,3,16,18);line(8,3,8,10);line(8,10,16,10);line(16,10,16,3);rect(8,15,8,6)
+    elif key in ("undo","redo","rotateLeft","rotateRight"):
+        reverse=key in ("redo","rotateRight");p.drawArc(QRectF(5,5,15,15),45*16,280*16)
+        if reverse:line(20,4,20,12);line(20,12,12,12)
+        else:line(4,4,4,12);line(4,12,12,12)
+    elif key in ("clear","deletePage","deleteAnnot"):
+        line(4,6,20,6);line(8,6,8,3);line(8,3,16,3);line(16,3,16,6);rect(6,6,12,15);line(10,9,10,18);line(14,9,14,18)
+    elif key in ("theme",):
+        p.drawArc(QRectF(4,3,16,18),65*16,230*16);p.drawArc(QRectF(10,2,10,15),-70*16,200*16)
+    elif key in ("encrypt","applyRedactions"):
+        rect(5,10,14,11);p.drawArc(QRectF(8,3,8,12),0,180*16);line(12,13,12,17)
+    elif key in ("image","exportImages"):
+        rect(3,4,18,16);circle(6,7,4,4);line(4,17,10,11);line(10,11,16,18)
+    elif key in ("findNext","findPrev"):
+        if key=="findNext":line(6,8,12,15);line(12,15,18,8)
+        else:line(6,15,12,8);line(12,8,18,15)
+    else:
+        rect(5,3,14,18);line(8,8,16,8);line(8,12,16,12);line(8,16,14,16)
+        if key in ("blank","duplicate","merge"):line(20,15,20,22);line(16,18,23,18)
+    p.end();return QIcon(pm)
 def qimage(pix):
     return QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy()
 def pdf_color(c): return c.redF(),c.greenF(),c.blueF()
@@ -152,7 +213,7 @@ class MainWindow(QMainWindow):
     def require(self):
         if self.model.doc is None:raise ValueError("请先打开 PDF")
     def make_action(self,key,label,fn,shortcut=None):
-        a=QAction(label,self);a.triggered.connect(lambda checked=False:self.run(fn))
+        a=QAction(toolbar_icon(key),label,self);a.setToolTip(label);a.triggered.connect(lambda checked=False:self.run(fn))
         if shortcut:a.setShortcut(QKeySequence(shortcut));self.addAction(a)
         self.actions[key]=a
     def create_actions(self):
@@ -182,25 +243,28 @@ class MainWindow(QMainWindow):
             "deleteAnnot":("删除标注",self.delete_selected,"Delete"),"selectAll":("全选",self.select_all,"Ctrl+A"),
         }
         for key,(label,fn,shortcut) in entries.items():self.make_action(key,label,fn,shortcut)
-    def button(self,key):
-        b=QToolButton();b.setDefaultAction(self.actions[key]);b.setToolButtonStyle(Qt.ToolButtonTextOnly);return b
+    def button(self,key,style=Qt.ToolButtonTextUnderIcon):
+        b=QToolButton();b.setDefaultAction(self.actions[key]);b.setToolButtonStyle(style)
+        b.setIconSize(QSize(18,18));b.setAutoRaise(True)
+        return b
     def setup_ui(self):
         central=QWidget();self.setCentralWidget(central);outer=QVBoxLayout(central);outer.setContentsMargins(0,0,0,0);outer.setSpacing(0)
         self.ribbon=QWidget();self.ribbon.setObjectName("ribbon");outer.addWidget(self.ribbon)
         rb=QVBoxLayout(self.ribbon);rb.setContentsMargins(10,3,10,4);rb.setSpacing(3)
         top=QHBoxLayout();rb.addLayout(top)
-        for key in ("open","save","saveAs","print","undo","redo"):top.addWidget(self.button(key))
+        for key in ("open","save","saveAs"):top.addWidget(self.button(key,Qt.ToolButtonIconOnly))
+        for key in ("undo","redo"):top.addWidget(self.button(key,Qt.ToolButtonTextBesideIcon))
         self.tabs=QTabBar();self.tabs.setExpanding(False)
         for label,_ in RIBBONS:self.tabs.addTab(label)
         self.tabs.currentChanged.connect(self.rebuild_ribbon);top.addWidget(self.tabs);top.addStretch()
-        self.search=QLineEdit();self.search.setPlaceholderText("查找文本");self.search.setMaximumWidth(210)
+        self.search=QLineEdit();self.search.setPlaceholderText("搜索文本… (Ctrl+F)");self.search.setMaximumWidth(210)
         self.search.textChanged.connect(lambda _:self.run(self.search_changed));self.search.returnPressed.connect(lambda:self.run(lambda:self.next_match(1)));top.addWidget(self.search)
         self.tool_scroll=QScrollArea();self.tool_scroll.setFrameShape(QScrollArea.NoFrame);self.tool_scroll.setWidgetResizable(True);self.tool_scroll.setFixedHeight(47)
         self.tool_row=QWidget();self.tool_layout=QHBoxLayout(self.tool_row);self.tool_layout.setContentsMargins(0,0,0,0)
         self.tool_scroll.setWidget(self.tool_row);rb.addWidget(self.tool_scroll);self.rebuild_ribbon(0)
         self.splitter=QSplitter();outer.addWidget(self.splitter,1)
         self.sidebar=QTabWidget();self.sidebar.setMinimumWidth(150);self.splitter.addWidget(self.sidebar)
-        self.thumbs=ThumbnailList(self);self.thumbs.setIconSize(QSize(110,145));self.thumbs.currentRowChanged.connect(lambda r:not self.refreshing and r>=0 and self.goto(r))
+        self.thumbs=ThumbnailList(self);self.thumbs.setIconSize(QSize(120,156));self.thumbs.setViewMode(QListView.IconMode);self.thumbs.setFlow(QListView.TopToBottom);self.thumbs.setWrapping(False);self.thumbs.setResizeMode(QListView.Adjust);self.thumbs.setGridSize(QSize(210,184));self.thumbs.currentRowChanged.connect(lambda r:not self.refreshing and r>=0 and self.goto(r))
         self.sidebar.addTab(self.thumbs,"缩略图")
         bm=QWidget();bv=QVBoxLayout(bm);bl=QHBoxLayout();bv.addLayout(bl)
         add=QPushButton("＋ 添加书签");delete=QPushButton("删除选中");bl.addWidget(add);bl.addWidget(delete)
@@ -219,7 +283,7 @@ class MainWindow(QMainWindow):
         self.total=QLabel("/ 0 页");st.addWidget(self.total)
         for text,fn in [("‹",lambda:self.goto(self.current-1)),("›",lambda:self.goto(self.current+1))]:
             b=QPushButton(text);b.setFixedWidth(28);b.clicked.connect(lambda c=False,f=fn:self.run(f));st.addWidget(b)
-        st.addStretch();self.search_count=QLabel("");st.addWidget(self.search_count);st.addWidget(self.button("findPrev"));st.addWidget(self.button("findNext"));st.addWidget(self.button("zoomOut"));self.zoom_label=QLabel("100%");st.addWidget(self.zoom_label);st.addWidget(self.button("zoomIn"))
+        st.addStretch();self.search_count=QLabel("");st.addWidget(self.search_count);self.find_prev_button=self.button("findPrev",Qt.ToolButtonIconOnly);self.find_next_button=self.button("findNext",Qt.ToolButtonIconOnly);st.addWidget(self.find_prev_button);st.addWidget(self.find_next_button);st.addWidget(self.button("zoomOut",Qt.ToolButtonIconOnly));self.zoom_label=QLabel("100%");st.addWidget(self.zoom_label);st.addWidget(self.button("zoomIn",Qt.ToolButtonIconOnly))
         self.update_theme()
     def rebuild_ribbon(self,index):
         while self.tool_layout.count():
@@ -228,7 +292,7 @@ class MainWindow(QMainWindow):
         self.tool_buttons={}
         for key in RIBBONS[index][1]:
             if key in TOOLS:
-                b=QToolButton();b.setText(TOOLS[key]);b.setCheckable(True);b.setChecked(self.tool==key);b.clicked.connect(lambda checked=False,k=key:self.set_tool(k));self.tool_buttons[key]=b
+                b=QToolButton();b.setText(TOOLS[key]);b.setToolTip(TOOLS[key]);b.setIcon(toolbar_icon(key));b.setIconSize(QSize(18,18));b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon);b.setAutoRaise(True);b.setCheckable(True);b.setChecked(self.tool==key);b.clicked.connect(lambda checked=False,k=key:self.set_tool(k));self.tool_buttons[key]=b
             elif key=="color":
                 b=QPushButton("颜色");b.clicked.connect(self.choose_color)
             elif key=="width":
@@ -257,6 +321,8 @@ class MainWindow(QMainWindow):
     def set_tool(self,key):
         self.tool=key
         for k,b in self.tool_buttons.items():b.setChecked(k==key)
+        if self.selection and key in ("highlight","underline","strikeOut","textEdit"):
+            self.run(lambda:self.annotate_selection(key))
     def choose_color(self):
         col=QColorDialog.getColor(self.color,self)
         if col.isValid():self.color=col
@@ -271,7 +337,7 @@ class MainWindow(QMainWindow):
         self.set_zoom(factor)
     def update_theme(self):
         colors=dict(light=("#f7f7f7","#c7c7c7","#222"),sepia=("#f7f4ed","#ede3cc","#332a20"),dark=("#333333","#292929","#eeeeee"))
-        a,b,c=colors[self.theme];self.setStyleSheet(f"QMainWindow,QWidget#ribbon,QWidget#status{{background:{a};color:{c}}} QScrollArea{{background:{b}}} QToolButton:checked{{background:#dceaff;border:1px solid #1a66d1}} QToolButton{{padding:4px;min-height:24px}} QTabBar::tab:selected{{color:#1a66d1;border-bottom:2px solid #1a66d1}}")
+        a,b,c=colors[self.theme];self.setStyleSheet(f"QMainWindow,QWidget#ribbon,QWidget#status{{background:{a};color:{c}}} QScrollArea{{background:{b}}} QToolButton:checked{{background:#edf5ff;border:1px solid #1a66d1;color:#1a66d1}} QToolButton{{padding:3px;min-height:22px;border:1px solid transparent;border-radius:4px}} QToolButton:hover{{background:#e7edf6}} QListWidget::item:selected{{background:#e4f0ff;color:#1a66d1;border:1px solid #1a66d1}} QTabBar::tab:selected{{color:#1a66d1;border-bottom:2px solid #1a66d1}}")
         if hasattr(self,"page_container"):self.page_container.setStyleSheet(f"background:{b}")
     def cycle_theme(self):self.theme={"light":"sepia","sepia":"dark","dark":"light"}[self.theme];self.update_theme()
     def page_image(self,i):
@@ -299,7 +365,7 @@ class MainWindow(QMainWindow):
         self.refreshing=True;self.thumbs.clear();self.bookmarks.clear()
         if self.model.doc:
             for i,p in enumerate(self.model.doc):
-                item=QListWidgetItem(str(i+1))
+                item=QListWidgetItem(str(i+1));item.setTextAlignment(Qt.AlignHCenter);item.setSizeHint(QSize(208,181))
                 # Low resolution thumbnails, independent of main zoom.
                 if i<1000:item.setIcon(QIcon(QPixmap.fromImage(qimage(p.get_pixmap(matrix=pdf.Matrix(.16,.16))))))
                 self.thumbs.addItem(item)
@@ -326,6 +392,7 @@ class MainWindow(QMainWindow):
         if not self.page_field.hasFocus():self.page_field.setText(str(self.current+1 if n else 0))
         self.total.setText(f"/ {n} 页");self.zoom_label.setText(f"{round(self.zoom*100)}%")
         self.search_count.setText(f"{self.match_index+1}/{len(self.matches)}" if self.matches else "")
+        self.find_prev_button.setVisible(bool(self.matches));self.find_next_button.setVisible(bool(self.matches))
         self.actions["undo"].setEnabled(bool(self.model.undo));self.actions["redo"].setEnabled(bool(self.model.redo))
         if n:self.setWindowTitle(f"{self.model.path.name if self.model.path else '未命名'}{' *' if self.model.dirty else ''} — PDF Studio")
     def refresh(self,keep_search=True):
@@ -480,8 +547,8 @@ class MainWindow(QMainWindow):
         self.require();d=dialog_form(self,"水印",[("text","内容","机密"),("size","字号",48),("opacity","不透明度 %",22),("angle","旋转角度",-35),("pages","页码（留空全部）","")])
         if d:self.mutate(lambda:self.model.watermark(d["text"],d["size"],max(0,min(100,d["opacity"]))/100,d["angle"],self.pages_for(d["pages"])))
     def header_footer(self):
-        self.require();d=dialog_form(self,"页眉 / 页脚 / 页码",[("header","页眉",""),("footer","页脚",""),("number","页码",True),("pages","页码范围（留空全部）","")])
-        if d:self.mutate(lambda:self.model.header_footer(d["header"],d["footer"],d["number"],self.pages_for(d["pages"])))
+        self.require();d=dialog_form(self,"页眉 / 页脚 / 页码",[("header","页眉",""),("footer","页脚",""),("size","字号",10),("number","自动添加页码（第 X / Y 页）",True),("pages","页码范围（留空全部）","")])
+        if d:self.mutate(lambda:self.model.header_footer(d["header"],d["footer"],d["number"],self.pages_for(d["pages"]),max(4,d["size"])))
     def ocr(self,full):
         self.require();indices=range(len(self.model.doc)) if full else [self.current];parts=[]
         d=resource("tessdata")
@@ -512,15 +579,20 @@ class MainWindow(QMainWindow):
             target=QFileDialog.getExistingDirectory(self,"选择输出目录")
             if target:self.model.split(n,target)
     def export_images(self):
-        self.require();target=QFileDialog.getExistingDirectory(self,"选择图片输出目录")
-        if target:self.model.export_images(target)
+        self.require();fmt,ok=QInputDialog.getItem(self,"导出图片","格式",["PNG","JPEG"],0,False)
+        if not ok:return
+        dpi,ok=QInputDialog.getInt(self,"导出图片","DPI",144,72,600,24)
+        if not ok:return
+        target=QFileDialog.getExistingDirectory(self,"选择图片输出目录")
+        if target:self.model.export_images(target,dpi,"png" if fmt=="PNG" else "jpg")
     def export_text(self):
         self.require();path,_=QFileDialog.getSaveFileName(self,"导出纯文本","","Text (*.txt)")
         if path:Path(path).write_text(self.model.export_text(),encoding="utf-8")
     def export_annotations(self):
-        self.require();path,_=QFileDialog.getSaveFileName(self,"导出标注摘要","","Text (*.txt)")
+        self.require();path,_=QFileDialog.getSaveFileName(self,"导出标注摘要","","Markdown (*.md);;Text (*.txt)")
         if path:
-            text="\n".join(f"第 {i+1} 页 · {t} · {info.get('content','')}" for i,x,t,info,r in self.model.annotations())
+            title=self.model.path.stem if self.model.path else "PDF 文档"
+            text=f"# {title} — 标注摘要\n\n"+"\n".join(f"- 第 {i+1} 页 · {t} · {info.get('content','')}" for i,x,t,info,r in self.model.annotations())
             Path(path).write_text(text,encoding="utf-8")
     def info(self):
         self.require();m=self.model.doc.metadata
