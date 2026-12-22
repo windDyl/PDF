@@ -1,0 +1,14 @@
+.DS_Store
+.codex/
+.code-review-graph/
+node_modules/
+_web_prototype/
+dist/
+build/
+__pycache__/
+*.pyc
+*.spec
+.venv/
+.env
+.env.*
+Resources/AppIcon_副本.icns
